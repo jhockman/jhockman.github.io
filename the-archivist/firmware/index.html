@@ -226,7 +226,7 @@ function act(el, f) {
   el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); f(); } });
 }
 function draw() {
-  const rows = rowsFor();
+  const rows = rowsFor().filter(r => cap || !GEST.test(plain(r.k)));
   const nameOf = k => { const r = rows.find(r => plain(r.k) === k); return r ? plain(r.name) : ''; };
   let s = `<defs>
     <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#131312"/><stop offset="1" stop-color="#040404"/></linearGradient>
@@ -255,8 +255,8 @@ function draw() {
     ${under(523, 1490, ['CAPTURE'], fo)}${gest.map((g, i) => `<text x="523" y="${1530 + i * 36}" text-anchor="middle" font-size="27" letter-spacing="1.6" fill="${fo ? '#aab7e4' : '#a6a399'}">${esc(g)}</text>`).join('')}</g>`;
   svg.innerHTML = s;
   svg.querySelectorAll('[data-k]').forEach(g => act(g, () => {
-    if (g.dataset.k === 'FSU') cap = !cap;
-    sel = g.dataset.k; draw();
+    if (g.dataset.k === 'FSU') { cap = !cap; sel = cap ? 'FSU' : null; } else sel = g.dataset.k;
+    draw();
     const r = document.querySelector('.row.on');
     if (r && innerWidth < 861) r.scrollIntoView({block: 'nearest'});
   }));
@@ -274,7 +274,7 @@ function draw() {
   document.getElementById('b-main').setAttribute('aria-pressed', page === 'main');
   document.getElementById('b-alt').setAttribute('aria-pressed', page === 'alt');
 }
-function setMode(m) { if (m !== mode) cap = false; mode = m; draw(); }
+function setMode(m) { if (m !== mode) { cap = false; if (sel === 'FSU') sel = null; } mode = m; draw(); }
 function setPage(p) { page = p; draw(); }
 document.getElementById('b-grains').onclick = () => setMode('grains');
 document.getElementById('b-tape').onclick = () => setMode('tape');
