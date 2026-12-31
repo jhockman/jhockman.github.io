@@ -53,6 +53,7 @@ h1{font:700 1em/1.02 Cinzel,Georgia,serif;color:var(--bone);letter-spacing:.05em
 .seg button[aria-pressed=true]{color:var(--bone);background:var(--lit);border-color:var(--lit)}
 .seg button:focus-visible,.hit:focus-visible{outline:2px solid var(--range);outline-offset:2px}
 .sep{width:1px;background:var(--rule);margin:0 4px}
+.seglab{font:500 13px/40px "Geist Mono",ui-monospace,monospace;letter-spacing:.06em;color:#8d8a83;padding:0 2px}
 svg.panel{display:block;width:100%;height:auto;border-radius:12px}
 svg text{font-family:"Geist Mono",ui-monospace,monospace}
 .hit{cursor:pointer}
@@ -120,7 +121,7 @@ footer.band{padding-block:28px 40px;border-top:1px solid var(--rule);font:500 13
       <div class="seg" role="group" aria-label="Mode and page">
         <button id="b-grains" aria-pressed="true">GRAINS</button><button id="b-tape" aria-pressed="false">TAPE</button>
         <span class="sep"></span>
-        <button id="b-main" aria-pressed="true">MAIN</button><button id="b-alt" aria-pressed="false">ALT</button>
+        <span class="seglab">SW1</span><button id="b-a" aria-pressed="true">A</button><button id="b-b" aria-pressed="false">B</button><button id="b-c" aria-pressed="false">C</button>
       </div>
       <svg class="panel" id="panel" viewBox="20 350 1008 1262" role="group" aria-label="Panel"></svg>
     </div>
@@ -148,7 +149,7 @@ const KN = {K1:[177,552],K5:[870,552],K3:[523,748],K2:[177,960],K6:[870,960],K4:
 const BIP = new Set(['DENSITY','SPEED','SPRAY','DETUNE','SWING / HUMANISE','WINDOW','DRIVE']);
 const GEST = /^FSU\s*\+\s*/;
 let C = {grains: {main: [], alt: []}, tape: {main: [], alt: []}};
-let mode = 'grains', page = 'main', sel = 'K1', cap = false;
+let mode = 'grains', page = 'main', sw1 = 'a', sel = 'K1', cap = false, CV = null;
 const svg = document.getElementById('panel');
 const doc = document.getElementById('doc');
 
@@ -226,7 +227,8 @@ function act(el, f) {
   el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); f(); } });
 }
 function draw() {
-  const rows = rowsFor().filter(r => cap || !GEST.test(plain(r.k)));
+  const all = rowsFor(), cvr = CV && (sw1 === 'c' ? CV.c : CV.ab);
+  const rows = all.filter(r => !GEST.test(plain(r.k))).concat(cvr ? [cvr] : [], cap ? all.filter(r => GEST.test(plain(r.k))) : []);
   const nameOf = k => { const r = rows.find(r => plain(r.k) === k); return r ? plain(r.name) : ''; };
   let s = `<defs>
     <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#131312"/><stop offset="1" stop-color="#040404"/></linearGradient>
@@ -245,9 +247,18 @@ function draw() {
       <text x="${x}" y="${y - 96}" text-anchor="middle" font-size="28" letter-spacing="2" fill="#8d8a83">${k}</text>
       ${under(x, y + 122, words(nm), on)}</g>`;
   }
-  s += chip(177, 1163, page === 'main' ? 'MAIN' : 'ALT', 3, page === 'main' ? 0 : 1, 'SW1', 'sw1', 'SW1 page');
+  s += chip(177, 1163, page === 'main' ? 'MAIN' : 'ALT', 3, {a: 0, b: 1, c: 2}[sw1], 'SW1', 'sw1', 'SW1 page');
   s += chip(177, 1345, mode === 'grains' ? 'GRAINS' : 'TAPE', 3, mode === 'grains' ? 0 : 2, 'SW2', 'sw2', 'SW2 mode');
   const fo = sel === 'FSU';
+  if (CV) {
+    const jl = sw1 === 'c', jo = sel === 'CV';
+    s += `<g class="hit" data-k="CV" tabindex="0" role="button" aria-label="FSU CV input">
+      <circle cx="372" cy="1387" r="60" fill="transparent"/>
+      <text x="372" y="1343" text-anchor="middle" font-size="26" letter-spacing="2" fill="#8d8a83">CV</text>
+      <circle cx="372" cy="1387" r="24" fill="#0c0e10" stroke="${jo ? '#aab7e4' : jl ? '#5d80f2' : '#8f8c84'}" stroke-width="${jo ? 4 : 2.2}"/>
+      <circle cx="372" cy="1387" r="10" fill="#000" stroke="#2c3036" stroke-width="1.6"/>
+      <text x="372" y="1446" text-anchor="middle" font-size="27" letter-spacing="1.6" fill="${jo ? '#aab7e4' : jl ? '#ece9df' : '#a6a399'}">${esc(plain((jl ? CV.c : CV.ab).name))}</text></g>`;
+  }
   const gest = C[mode].main.filter(r => GEST.test(plain(r.k))).map(r => '+' + plain(r.k).replace(GEST, '') + ' ' + plain(r.name));
   s += `<g class="hit" data-k="FSU" tabindex="0" role="button" aria-label="FSU capture" aria-pressed="${cap}">
     <circle cx="523" cy="1387" r="50" fill="${cap ? '#5d80f2' : '#0c0e10'}" stroke="${fo ? '#aab7e4' : '#2c3036'}" stroke-width="${fo ? 4 : 2.2}"/>
@@ -260,26 +271,24 @@ function draw() {
     const r = document.querySelector('.row.on');
     if (r && innerWidth < 861) r.scrollIntoView({block: 'nearest'});
   }));
-  act(document.getElementById('sw1'), () => setPage(page === 'main' ? 'alt' : 'main'));
+  act(document.getElementById('sw1'), () => setSw1({a: 'b', b: 'c', c: 'a'}[sw1]));
   act(document.getElementById('sw2'), () => setMode(mode === 'grains' ? 'tape' : 'grains'));
   document.getElementById('ctl-title').textContent = mode.toUpperCase();
   document.getElementById('ctl-where').textContent = page === 'main' ? 'Main Controls (SW1=A/C)' : 'Alt Controls (SW1=B)';
   document.getElementById('rows').innerHTML = rows.map(r => {
-    const k = plain(r.k), dk = GEST.test(k) ? 'FSU' : k;
+    const k = plain(r.k), dk = r.dk || (GEST.test(k) ? 'FSU' : k);
     return `<div class="row${dk === sel ? ' on' : ''}" data-k="${esc(dk)}"><div class="k">${esc(k)}</div><div class="n">${esc(plain(r.name))}</div><div class="d">${inl(r.desc)}</div><div class="r">${inl(r.range)}</div></div>`;
   }).join('');
   document.querySelectorAll('#rows .row').forEach(el => el.addEventListener('click', e => { if (e.target.closest('a')) return; sel = el.dataset.k; draw(); }));
   document.getElementById('b-grains').setAttribute('aria-pressed', mode === 'grains');
   document.getElementById('b-tape').setAttribute('aria-pressed', mode === 'tape');
-  document.getElementById('b-main').setAttribute('aria-pressed', page === 'main');
-  document.getElementById('b-alt').setAttribute('aria-pressed', page === 'alt');
+  for (const q of ['a', 'b', 'c']) document.getElementById('b-' + q).setAttribute('aria-pressed', sw1 === q);
 }
 function setMode(m) { if (m !== mode) { cap = false; if (sel === 'FSU') sel = null; } mode = m; draw(); }
-function setPage(p) { page = p; draw(); }
+function setSw1(q) { sw1 = q; page = (q === 'b') ? 'alt' : 'main'; draw(); }
 document.getElementById('b-grains').onclick = () => setMode('grains');
 document.getElementById('b-tape').onclick = () => setMode('tape');
-document.getElementById('b-main').onclick = () => setPage('main');
-document.getElementById('b-alt').onclick = () => setPage('alt');
+for (const q of ['a', 'b', 'c']) document.getElementById('b-' + q).onclick = () => setSw1(q);
 
 function render(raw) {
   raw = raw.replace(/\r\n?/g, '\n');
@@ -292,6 +301,10 @@ function render(raw) {
   const MD = (top ? raw.slice(top[0].length) : raw.replace(/^# [^\n]*\n+/, ''))
     .replace(/<img[^>]*src="https:\/\/placehold\.co\/\d+x\d+\/([0-9A-Fa-f]{6})\/[0-9A-Fa-f]{6}\.png"[^>]*>/g, (m, c) => `<span class="sw" style="background:#${c}"></span>`);
   C = tables(MD);
+  const cvs = MD.match(/^\|\s*\*\*FSU CV INPUT\*\*\s*\|([^|]*)\|([^|]*)\|([^|]*)\|/m);
+  const cvc = MD.match(/^\|\s*\*\*SW1\*\*\s*\|\s*A\/C\s*\|[^|]*\|[^|\n]*?at \*\*C\*\*, ([^|\n]*?)\s*\|/m);
+  CV = cvs ? {ab: {k: 'FSU CV', dk: 'CV', name: cvs[1].trim(), desc: cvs[2].trim(), range: cvs[3].trim()},
+              c:  {k: 'FSU CV', dk: 'CV', name: 'CAPTURE', desc: cvc ? cvc[1].trim() : cvs[2].trim(), range: ''}} : null;
   draw();
   const cur = MD.match(/^\|\s*(v[\d.]+)\s*\(current\)/m);
   document.getElementById('dlv').textContent = cur ? cur[1] : '';
